@@ -317,13 +317,22 @@ if (aiChart.labels.length) {
         })),
     ];
 
-    // Sumbu Y max dibulatkan ke atas ke kelipatan 10 (IR < 10 -> 10, 10-20 -> 20, dst.)
+    // Skala sumbu Y mengikuti rentang nilai:
+    // 1-5 -> 1..5, 5-10 -> 5..10, 11-20 -> 11..20, 21-30 -> 21..30, dst.
+    const irBand = v => {
+        if (v <= 5) return [v < 1 ? 0 : 1, 5];
+        if (v <= 10) return [5, 10];
+        const upper = Math.ceil(v / 10) * 10;
+        return [upper - 9, upper];
+    };
     const allValues = datasets
         .flatMap(ds => ds.data)
+        .filter(v => v !== null && v !== undefined && v !== '')
         .map(Number)
-        .filter(v => v !== null && Number.isFinite(v));
-    const peakValue = allValues.length ? Math.max(...allValues) : 0;
-    const yMax = Math.max(10, Math.ceil(peakValue / 10) * 10);
+        .filter(Number.isFinite);
+    const [yMin, yMax] = allValues.length
+        ? [irBand(Math.min(...allValues))[0], irBand(Math.max(...allValues))[1]]
+        : [1, 5];
 
     new Chart(document.getElementById('aiChart'), {
         type: 'line',
@@ -341,7 +350,7 @@ if (aiChart.labels.length) {
             },
             scales: {
                 x: { ticks: { maxTicksLimit: 12 } },
-                y: { max: yMax, title: { display: true, text: 'Internal resistance (mΩ)' } },
+                y: { min: yMin, max: yMax, title: { display: true, text: 'Internal resistance (mΩ)' } },
             },
         },
     });
