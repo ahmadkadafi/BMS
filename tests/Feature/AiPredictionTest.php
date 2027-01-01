@@ -285,6 +285,7 @@ class AiPredictionTest extends TestCase
         $this->assertEquals(100, SohFromIr::percent(2.70));
         $this->assertEquals(0, SohFromIr::percent(33.61));
         $this->assertNull(SohFromIr::percent(null));
+        $this->assertNull(SohFromIr::percent(0));
         $this->assertEqualsWithDelta(50, SohFromIr::average(collect([3.30, 33.61])), 1e-9);
 
         config(['ai.soh.r_bol' => 14.45]);

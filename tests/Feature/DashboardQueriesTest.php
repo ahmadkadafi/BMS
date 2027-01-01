@@ -56,6 +56,30 @@ class DashboardQueriesTest extends TestCase
         $this->assertEquals(90, $scoped->first()->avg_soh);
     }
 
+    public function test_dashboards_show_ir_based_and_sensor_soh_separately(): void
+    {
+        $this->seedLocations();
+        // Sel 3: IR 0 berarti sensor rusak, tidak boleh dihitung sebagai SOH 100%
+        foreach ([1 => 3.30, 2 => 8.875, 3 => 0] as $id => $ir) {
+            DB::table('battery')->insert([
+                'id' => $id, 'serial_no' => 'B'.$id, 'merk' => 'Test',
+                'kapasitas' => 100, 'pemasangan' => '2026-01-01', 'status' => 'active', 'gardu_id' => 1,
+            ]);
+            DB::table('battery_monitoring')->insert([
+                'battery_id' => $id, 'measured_at' => '2026-09-01 00:00:00',
+                'volt' => 12, 'thd' => $ir, 'temp' => 25, 'soc' => 100, 'soh' => 92,
+            ]);
+        }
+
+        $this->withSession(['auth_user' => ['role' => 'admin', 'username' => 'admin']]);
+        foreach (['/dashboard', '/dashboard/resor/1'] as $url) {
+            $response = $this->get($url)->assertOk()
+                ->assertSeeInOrder(['SOH Eksperimen (IR)', '75.0%', 'SOH Sensor', 'belum tervalidasi', '92.0%']);
+            $this->assertEquals(75, $response->viewData('gardu')->firstWhere('id', 1)->avg_soh_ir);
+        }
+        $this->assertNull($this->get('/dashboard')->viewData('gardu')->firstWhere('id', 2)->avg_soh_ir);
+    }
+
     public function test_notification_counts_preserve_status_action_and_resor_filters(): void
     {
         $this->seedLocations();

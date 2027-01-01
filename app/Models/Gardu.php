@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\SohFromIr;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Gardu extends Model
 {
@@ -37,5 +40,29 @@ class Gardu extends Model
     public function resor()
     {
         return $this->belongsTo(Resor::class);
+    }
+
+    /**
+     * Data gardu beserta rata-rata SOH dari pembacaan terbaru tiap sel:
+     * avg_soh dari sensor, avg_soh_ir dihitung dari internal resistance.
+     */
+    public function scopeWithLatestSoh(Builder $query): Builder
+    {
+        // Indexed lookup with a stable tie-breaker for equal measurement times.
+        $latestMonitoringId = DB::table('battery_monitoring')
+            ->select('id')
+            ->whereColumn('battery_id', 'battery.id')
+            ->orderByDesc('measured_at')
+            ->orderByDesc('id')
+            ->limit(1);
+        $columns = ['gardu.id', 'gardu.kode', 'gardu.nama', 'gardu.address', 'gardu.latitude', 'gardu.longitude', 'gardu.n_batt'];
+
+        return $query->select($columns)
+            ->selectRaw('ROUND(AVG(lm.soh), 2) as avg_soh, ROUND(AVG('.SohFromIr::sql('lm.thd').'), 2) as avg_soh_ir')
+            ->leftJoin('battery', 'battery.gardu_id', '=', 'gardu.id')
+            ->leftJoin('battery_monitoring as lm', function ($join) use ($latestMonitoringId) {
+                $join->where('lm.id', '=', $latestMonitoringId);
+            })
+            ->groupBy($columns);
     }
 }

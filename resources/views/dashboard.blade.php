@@ -14,45 +14,7 @@
     <div class="col-md-12 mt-4">
         <h4 class="card-title">Battery Performance</h4>
 
-        <div class="row row-card-no-pd mt-2">
-            @foreach ($gardu as $g)
-                @php
-                    $soh = $g->avg_soh ?? 0;
-
-                    $color = $soh >= 80
-                        ? 'success'
-                        : ($soh >= 70 ? 'warning' : 'danger');
-                @endphp
-
-                <div class="col-12 col-sm-6 col-md-6 col-xl-2 mb-3">
-                    <div class="card">
-                        <div class="card-body">
-
-                            <div class="d-flex justify-content-between">
-                                <h6><b>GT {{ $g->nama }}</b></h6>
-                                <h4 class="text-{{ $color }} fw-bold">
-                                    {{ number_format($soh, 1) }}%
-                                </h4>
-                            </div>
-
-                            <div class="progress progress-sm">
-                                <div
-                                    class="progress-bar bg-{{ $color }}"
-                                    style="width: {{ $soh }}%"
-                                    role="progressbar">
-                                </div>
-                            </div>
-
-                            <div class="d-flex justify-content-between mt-2">
-                                <p class="text-muted mb-0">State of Health</p>
-                                <p class="text-muted mb-0">SOH</p>
-                            </div>
-
-                        </div>
-                    </div>
-                </div>
-            @endforeach
-        </div>
+        @include('partials.gardu_soh_cards')
     </div>
 
 </div>
@@ -101,6 +63,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     const bounds = [];
+    const sohText = soh => soh === null ? '-' : Number(soh).toFixed(1) + '%';
 
     garduData.forEach((g, i) => {
         if (g.latitude && g.longitude) {
@@ -117,7 +80,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 .addTo(map)
                 .bindPopup(`
                     <b>GT ${g.nama}</b><br>
-                    SOH Rata-rata: <b>${g.avg_soh ?? 0}%</b><br>
+                    SOH Eksperimen (IR): <b>${sohText(g.avg_soh_ir)}</b><br>
+                    SOH Sensor (belum tervalidasi): <b>${sohText(g.avg_soh)}</b><br>
                     Battery: ${g.n_batt}
                 `);
         }
