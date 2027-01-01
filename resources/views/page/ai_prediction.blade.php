@@ -364,14 +364,9 @@ if (aiChart.labels.length) {
         })),
     ];
 
-    const finiteValues = datasets => datasets
-        .flatMap(ds => ds.data)
-        .filter(v => v !== null && v !== undefined && v !== '')
-        .map(Number)
-        .filter(Number.isFinite);
-    const drawChart = (id, datasets, [min, max], unit, title) => new Chart(document.getElementById(id), {
+    const drawChart = (id, series, unit, title) => new Chart(document.getElementById(id), {
         type: 'line',
-        data: { labels: aiChart.labels, datasets },
+        data: { labels: aiChart.labels, datasets: buildDatasets(series) },
         options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -385,33 +380,13 @@ if (aiChart.labels.length) {
             },
             scales: {
                 x: { ticks: { maxTicksLimit: 12 } },
-                y: { min, max, title: { display: true, text: title } },
+                y: { title: { display: true, text: title } },
             },
         },
     });
 
-    // Sumbu Y SOH dibulatkan ke kelipatan 10 terdekat yang memuat semua nilai
-    const sohDatasets = buildDatasets(aiChart.soh);
-    const sohValues = finiteValues(sohDatasets);
-    const sohMin = sohValues.length ? Math.min(90, Math.floor(Math.min(...sohValues) / 10) * 10) : 0;
-    const sohMax = sohValues.length ? Math.max(sohMin + 10, Math.ceil(Math.max(...sohValues) / 10) * 10) : 100;
-    drawChart('aiSohChart', sohDatasets, [sohMin, sohMax], '%', 'SOH (%)');
-
-    // Skala sumbu Y mengikuti rentang nilai:
-    // 1-5 -> 1..5, 5-10 -> 5..10, 11-20 -> 11..20, 21-30 -> 21..30, dst.
-    const irBand = v => {
-        if (v <= 5) return [v < 1 ? 0 : 1, 5];
-        if (v <= 10) return [5, 10];
-        const upper = Math.ceil(v / 10) * 10;
-        return [upper - 9, upper];
-    };
-    const irDatasets = buildDatasets(aiChart);
-    const allValues = finiteValues(irDatasets);
-    const [yMin, yMax] = allValues.length
-        ? [irBand(Math.min(...allValues))[0], irBand(Math.max(...allValues))[1]]
-        : [1, 5];
-
-    drawChart('aiChart', irDatasets, [yMin, yMax], 'mΩ', 'Internal resistance (mΩ)');
+    drawChart('aiSohChart', aiChart.soh, '%', 'SOH (%)');
+    drawChart('aiChart', aiChart, 'mΩ', 'Internal resistance (mΩ)');
 }
 
 async function refreshAiStatus() {
