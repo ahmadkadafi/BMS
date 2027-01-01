@@ -27,6 +27,11 @@ class AiPredictionController extends Controller
 
     private const TABULATION_PER_PAGE = 50;
 
+    // Kualitas prediksi yang ikut dihitung pada metrik akurasi. ir_frozen tetap dihitung
+    // agar gardu dengan IR yang jarang berubah (mis. Cilejit) tetap punya hasil; ood tidak.
+    // forecast.py memberi label ir_frozen lebih dulu, jadi max_z tetap harus diperiksa.
+    private const METRIC_QUALITIES = ['ok', 'ir_frozen'];
+
     public function index(Request $request, ?Resor $resor = null)
     {
         $gardu = $this->garduList($resor);
@@ -211,15 +216,16 @@ class AiPredictionController extends Controller
     }
 
     /**
-     * MAE, RMSE, MAPE model dan MAE persistence per horizon, hanya untuk prediksi berkualitas
-     * baik yang nilai aktualnya sudah ada.
+     * MAE, RMSE, MAPE model dan MAE persistence per horizon, hanya untuk prediksi pada
+     * METRIC_QUALITIES yang nilai aktualnya sudah ada.
      */
     private function tabulationMetrics(Builder $query, array $horizons): array
     {
         $rows = (clone $query)
             ->reorder()
             ->whereNotNull('d.ir')
-            ->where('f.quality', 'ok')
+            ->whereIn('f.quality', self::METRIC_QUALITIES)
+            ->where('f.max_z', '<=', config('ai.ood_z'))
             ->groupBy('f.horizon')
             ->select(DB::raw('f.horizon, COUNT(*) as n,
                 AVG(ABS(f.r_pred - d.ir)) as mae,
@@ -518,7 +524,8 @@ class AiPredictionController extends Controller
                     ->on('d.date', '=', 'f.target_date');
             })
             ->where('f.gardu_id', $gardu->id)
-            ->where('f.quality', 'ok')
+            ->whereIn('f.quality', self::METRIC_QUALITIES)
+            ->where('f.max_z', '<=', config('ai.ood_z'))
             ->selectRaw('f.horizon, COUNT(*) as n, AVG(ABS(f.r_pred - d.ir)) as mae, AVG(ABS(f.r_anchor - d.ir)) as mae_persist')
             ->groupBy('f.horizon')
             ->get()

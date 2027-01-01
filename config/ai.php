@@ -17,6 +17,9 @@ return [
 
     'horizons' => [1, 7, 30],
 
+    // Batas |z| input sebelum prediksi dianggap di luar data latih, sama dengan OOD_Z di ml/forecast.py
+    'ood_z' => 12,
+
     // Jam jalan harian ai:forecast (zona waktu aplikasi), setelah report:rollup 00:15
     'schedule_at' => env('AI_FORECAST_AT', '00:30'),
 

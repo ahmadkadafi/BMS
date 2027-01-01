@@ -7,6 +7,7 @@ use App\Models\Gardu;
 use App\Models\IrForecast;
 use App\Models\IrForecastRun;
 use App\Services\IrForecastService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
@@ -147,7 +148,7 @@ class AiPredictionTest extends TestCase
             ->assertOk()
             ->assertSee('Prediksi tidak dapat dipercaya')
             ->assertSee('Tidak andal')
-            ->assertSee('4.520');
+            ->assertSee('<td>4.52</td>', false);
     }
 
     public function test_page_renders_gardu_without_forecast_as_unvalidated(): void
@@ -238,8 +239,8 @@ class AiPredictionTest extends TestCase
 
         $this->asAdmin()->get('/ai-prediction/tabulation?gardu_id=1&from=2026-05-01&to=2026-05-10')
             ->assertOk()
-            ->assertSee('4.5200')
-            ->assertSee('4.600')
+            ->assertSee('<td>4.52</td>', false)
+            ->assertSee('<td>4.60</td>', false)
             ->assertSee('-0.0800')
             ->assertSee('1.74')
             ->assertSee('Menunggu nilai aktual')
@@ -248,6 +249,31 @@ class AiPredictionTest extends TestCase
 
         $this->asAdmin()->get('/ai-prediction/tabulation?gardu_id=1&from=2026-05-01&to=2026-05-10&horizon=7')
             ->assertViewHas('rows', fn ($rows) => $rows->total() === 1);
+    }
+
+    public function test_accuracy_counts_frozen_ir_but_not_out_of_distribution(): void
+    {
+        $this->seedGardu();
+        $rows = [
+            ['2026-05-03', 'ok', 2.1],
+            ['2026-05-04', 'ir_frozen', 2.1],
+            ['2026-05-05', 'ir_frozen', 20],
+            ['2026-05-06', 'ood', 20],
+        ];
+        foreach ($rows as [$target, $quality, $maxZ]) {
+            $this->daily(1, $target, 4.60);
+            DB::table('ir_forecast')->insert(['gardu_id' => 1] + $this->forecastRow(1, $quality, [
+                'anchor_date' => Carbon::parse($target)->subDay()->toDateString(), 'target_date' => $target, 'max_z' => $maxZ,
+            ]));
+        }
+
+        $this->asAdmin()->get('/ai-prediction/tabulation?gardu_id=1&from=2026-05-01&to=2026-05-10')
+            ->assertOk()
+            ->assertViewHas('metrics', fn ($m) => $m[1]['n'] === 2)
+            ->assertViewHas('rows', fn ($r) => $r->total() === 4);
+        $this->asAdmin()->get('/ai-prediction?gardu_id=1')
+            ->assertOk()
+            ->assertViewHas('accuracy', fn ($a) => $a[1]['n'] === 2);
     }
 
     public function test_tabulation_exports_csv(): void
@@ -277,13 +303,13 @@ class AiPredictionTest extends TestCase
             ->assertOk()
             ->assertViewHas('selectedAnchor', '2026-05-10')
             ->assertViewHas('fromDate', '2026-03-10')
-            ->assertSee('4.610')
+            ->assertSee('<td>4.61</td>', false)
             ->assertDontSee('Rentang 95%')
             ->assertViewHas('chart', fn ($chart) => in_array(4.52, $chart['forecast'][1], true) && in_array(4.61, $chart['forecast'][1], true));
 
         $this->asAdmin()->get('/ai-prediction?gardu_id=1&from=2026-05-01&to=2026-05-05')
             ->assertViewHas('selectedAnchor', '2026-05-02')
-            ->assertSee('4.520');
+            ->assertSee('<td>4.52</td>', false);
     }
 
     public function test_forecast_page_limits_range_to_two_months(): void

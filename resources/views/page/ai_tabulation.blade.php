@@ -134,7 +134,7 @@
                 </tbody>
             </table>
             <small class="text-muted">
-                Dihitung dari prediksi berkualitas OK yang nilai aktualnya sudah tersedia. Persistence: IR target dianggap sama dengan IR anchor.
+                Dihitung dari prediksi berkualitas OK dan IR beku yang nilai aktualnya sudah tersedia (prediksi di luar data latih tidak dihitung). Persistence: IR target dianggap sama dengan IR anchor.
                 @if ($pending > 0) {{ $pending }} prediksi masih menunggu nilai aktual. @endif
             </small>
         </div>
