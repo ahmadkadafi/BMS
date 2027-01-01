@@ -20,6 +20,15 @@ return [
     // Batas |z| input sebelum prediksi dianggap di luar data latih, sama dengan OOD_Z di ml/forecast.py
     'ood_z' => 12,
 
+    // Acuan SOH berbasis IR (mOhm) dari eksperimen discharge Desember 2026, rata-rata tiga
+    // percobaan yang mencapai 10,5 V (19, 23, 26 Des): R_eol = IR saat tegangan pertama kali
+    // mencapai 10,5 V (15,962; 11,423; 15,962), R_bol = IR awal (3,313; 3,313; 3,263).
+    // R_bol masih sementara dan berlaku untuk semua gardu.
+    'soh' => [
+        'r_eol' => (float) env('AI_SOH_R_EOL', 14.45),
+        'r_bol' => (float) env('AI_SOH_R_BOL', 3.30),
+    ],
+
     // Jam jalan harian ai:forecast (zona waktu aplikasi), setelah report:rollup 00:15
     'schedule_at' => env('AI_FORECAST_AT', '00:30'),
 

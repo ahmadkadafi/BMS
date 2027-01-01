@@ -9,6 +9,7 @@ use App\Models\IrForecastRun;
 use App\Models\Resor;
 use App\Services\AlarmEtaService;
 use App\Support\DateRange;
+use App\Support\SohFromIr;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -209,6 +210,8 @@ class AiPredictionController extends Controller
             'r_anchor' => (float) $row->r_anchor,
             'r_pred' => $pred,
             'r_actual' => $actual,
+            'soh_pred' => SohFromIr::percent($pred),
+            'soh_actual' => SohFromIr::percent($actual),
             'error' => $error,
             'error_pct' => is_null($error) || $actual == 0.0 ? null : abs($error) / $actual * 100,
             'quality' => $row->quality,
@@ -266,6 +269,7 @@ class AiPredictionController extends Controller
             fputcsv($handle, [
                 'No', 'Lokasi', 'Tanggal Anchor', 'Tanggal Target', 'Horizon', 'Sel', 'Model',
                 'IR Anchor (mOhm)', 'IR Prediksi (mOhm)', 'IR Aktual (mOhm)', 'Selisih (mOhm)', 'Error (%)', 'Kualitas',
+                'SOH Prediksi (%)', 'SOH Aktual (%)',
             ]);
 
             $number = 0;
@@ -286,6 +290,8 @@ class AiPredictionController extends Controller
                         is_null($row['error']) ? '-' : round($row['error'], 4),
                         is_null($row['error_pct']) ? '-' : round($row['error_pct'], 2),
                         $row['quality'],
+                        is_null($row['soh_pred']) ? '-' : round($row['soh_pred'], 2),
+                        is_null($row['soh_actual']) ? '-' : round($row['soh_actual'], 2),
                     ]);
                 }
             });
@@ -345,17 +351,18 @@ class AiPredictionController extends Controller
             return null;
         }
 
-        $ir = DB::table('battery_monitoring as m')
+        $irs = DB::table('battery_monitoring as m')
             ->join('battery as b', 'b.id', '=', 'm.battery_id')
             ->where('b.gardu_id', $gardu->id)
             ->where('m.measured_at', $measuredAt)
-            ->avg('m.thd');
+            ->pluck('m.thd');
 
         $time = Carbon::parse($measuredAt, config('app.timezone'));
 
         return [
             'measured_at' => $time->format('d/m/Y H:i'),
-            'ir' => round((float) $ir, 2),
+            'ir' => round((float) $irs->avg(), 2),
+            'soh' => ($soh = SohFromIr::average($irs)) === null ? null : round($soh, 1),
             'stale_days' => (int) $time->diffInDays(now(config('app.timezone'))),
         ];
     }
@@ -421,6 +428,8 @@ class AiPredictionController extends Controller
             return [
                 'label' => $label,
                 'r_anchor' => $first?->r_anchor,
+                'soh_anchor' => SohFromIr::percent($first?->r_anchor),
+                'soh' => collect($horizons)->mapWithKeys(fn ($h) => [$h => SohFromIr::percent(($items[$h] ?? null)?->r_pred)])->all(),
                 'predictions' => collect($horizons)->mapWithKeys(fn ($h) => [$h => $items[$h] ?? null])->all(),
                 'status' => $this->thresholdStatus($last?->r_pred, $setting),
                 'quality' => $last?->quality,
@@ -461,6 +470,7 @@ class AiPredictionController extends Controller
                 'target' => $items->first()->target_date->format('d/m/Y'),
                 'model' => $items->first()->model,
                 'r_pred' => (float) $items->avg('r_pred'),
+                'soh' => SohFromIr::average($items->pluck('r_pred')),
                 'delta' => (float) $items->avg('r_pred') - (float) $items->avg('r_anchor'),
             ]];
         })->all();

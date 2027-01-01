@@ -7,6 +7,7 @@ use App\Models\Gardu;
 use App\Models\IrForecast;
 use App\Models\IrForecastRun;
 use App\Services\IrForecastService;
+use App\Support\SohFromIr;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -276,6 +277,38 @@ class AiPredictionTest extends TestCase
             ->assertViewHas('accuracy', fn ($a) => $a[1]['n'] === 2);
     }
 
+    public function test_soh_formula_and_limits(): void
+    {
+        $this->assertEqualsWithDelta(100, SohFromIr::percent(3.30), 1e-9);
+        $this->assertEqualsWithDelta(0, SohFromIr::percent(14.45), 1e-9);
+        $this->assertEqualsWithDelta(50, SohFromIr::percent(8.875), 1e-9);
+        $this->assertEquals(100, SohFromIr::percent(2.70));
+        $this->assertEquals(0, SohFromIr::percent(33.61));
+        $this->assertNull(SohFromIr::percent(null));
+        $this->assertEqualsWithDelta(50, SohFromIr::average(collect([3.30, 33.61])), 1e-9);
+
+        config(['ai.soh.r_bol' => 14.45]);
+        $this->assertNull(SohFromIr::percent(5));
+    }
+
+    public function test_pages_show_soh_from_ir(): void
+    {
+        $this->seedGardu();
+        $this->monitoring(1, 1, '2026-05-03 08:00:00', 4.60);
+        $this->daily(1, '2026-05-03', 4.60);
+        DB::table('ir_forecast')->insert(['gardu_id' => 1] + $this->forecastRow(1));
+
+        $this->asAdmin()->get('/ai-prediction?gardu_id=1')
+            ->assertOk()
+            ->assertSee('<td>89.24%</td>', false)
+            ->assertSee('<td>89.06%</td>', false)
+            ->assertSee('<span id="aiLatestSoh">88.3%</span>', false);
+        $this->asAdmin()->get('/ai-prediction/tabulation?gardu_id=1&from=2026-05-01&to=2026-05-10')
+            ->assertOk()
+            ->assertSee('<td>89.06</td>', false)
+            ->assertSee('<td>88.34</td>', false);
+    }
+
     public function test_tabulation_exports_csv(): void
     {
         $this->seedGardu();
@@ -287,7 +320,7 @@ class AiPredictionTest extends TestCase
         $response->assertOk()->assertDownload('tabulasi-prediksi-ir-cilejit-20260501_20260510.csv');
         $csv = $response->streamedContent();
         $this->assertStringContainsString('IR Prediksi (mOhm)', $csv);
-        $this->assertStringContainsString('03/05/2026,H+1,"Sel 1",LSTM_h1,4.5,4.52,4.6,-0.08,1.74,ok', $csv);
+        $this->assertStringContainsString('03/05/2026,H+1,"Sel 1",LSTM_h1,4.5,4.52,4.6,-0.08,1.74,ok,89.06,88.34', $csv);
         $this->assertStringNotContainsString('Rentang', $csv);
     }
 

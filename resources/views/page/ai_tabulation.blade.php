@@ -148,6 +148,7 @@
             </small>
         </div>
         <div class="card-body">
+            <div class="mb-2">@include('partials.soh_ir_note')</div>
             <div class="table-responsive">
                 <table class="table table-bordered table-sm text-center align-middle ai-tab-table">
                     <thead class="table-dark">
@@ -163,6 +164,8 @@
                             <th>IR Aktual (m&#8486;)</th>
                             <th>Selisih (m&#8486;)</th>
                             <th>Error (%)</th>
+                            <th>SOH Prediksi (%)</th>
+                            <th>SOH Aktual (%)</th>
                             <th>Kualitas</th>
                         </tr>
                     </thead>
@@ -184,6 +187,8 @@
                                     <td>{{ sprintf('%+.4f', $row['error']) }}</td>
                                     <td>{{ $fmt($row['error_pct'], 2) }}</td>
                                 @endif
+                                <td>{{ $fmt($row['soh_pred'], 2) }}</td>
+                                <td>{{ $fmt($row['soh_actual'], 2) }}</td>
                                 <td>
                                     @php [$label, $class] = $qualityText[$row['quality']] ?? [$row['quality'], 'bg-secondary']; @endphp
                                     <span class="badge {{ $class }}">{{ $label }}</span>
@@ -191,7 +196,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="12" class="text-center text-muted py-3">
+                                <td colspan="14" class="text-center text-muted py-3">
                                     Belum ada prediksi dengan tanggal target pada rentang ini.
                                 </td>
                             </tr>

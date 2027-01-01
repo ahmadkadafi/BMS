@@ -14,6 +14,7 @@
         'data_gap' => 'Ada data kosong di dalam window',
     ];
     $hasForecast = ! empty($chart['labels']);
+    $soh = fn ($value, $decimals = 1) => is_null($value) ? '-' : number_format($value, $decimals).'%';
     $formUrl = $resor ? route('ai-prediction.resor', ['resor' => $resor->id]) : route('ai-prediction.all');
 @endphp
 
@@ -133,6 +134,7 @@
                 <div class="card-body">
                     <div class="ai-stat-label">IR terkini (rata-rata sel)</div>
                     <div class="ai-stat-value" id="aiLatestIr">{{ $latest ? number_format($latest['ir'], 2) : '-' }} <small>m&#8486;</small></div>
+                    <div class="ai-stat-note fw-bold">SOH (IR): <span id="aiLatestSoh">{{ $soh($latest['soh'] ?? null) }}</span></div>
                     <div class="ai-stat-note" id="aiLatestTime">{{ $latest['measured_at'] ?? 'Belum ada data' }}</div>
                 </div>
             </div>
@@ -144,6 +146,7 @@
                         <div class="ai-stat-label">Prediksi H+{{ $h }}{{ $summary[$h] ? ' ('.$summary[$h]['target'].')' : '' }}</div>
                         @if ($summary[$h])
                             <div class="ai-stat-value">{{ number_format($summary[$h]['r_pred'], 2) }} <small>m&#8486;</small></div>
+                            <div class="ai-stat-note fw-bold">SOH (IR): {{ $soh($summary[$h]['soh']) }}</div>
                             <div class="ai-stat-note">{{ sprintf('%+.3f', $summary[$h]['delta']) }} m&#8486;</div>
                             @if (! is_null($backtest[$h] ?? null))
                                 <div class="ai-stat-note {{ $backtest[$h] > 0 ? 'text-success' : 'text-danger' }}">
@@ -204,6 +207,37 @@
                     Belum ada prediksi untuk gardu ini pada rentang tanggal yang dipilih. Jalankan <code>php artisan ai:forecast</code> setelah riwayat harian mencukupi.
                 </div>
             @endif
+        </div>
+    </div>
+
+    <div class="card ai-card mb-4">
+        <div class="card-header ai-head">
+            <span class="fw-bold"><i class="fas fa-heartbeat text-primary mr-1"></i> Estimasi SOH per Sel (berbasis IR)</span>
+        </div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm table-hover text-center mb-2">
+                <thead>
+                    <tr>
+                        <th>Sel</th>
+                        <th>SOH anchor</th>
+                        @foreach ($horizons as $h)
+                            <th>SOH H+{{ $h }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($rows as $row)
+                        <tr>
+                            <td>{{ $row['label'] }}</td>
+                            <td>{{ $soh($row['soh_anchor'], 2) }}</td>
+                            @foreach ($horizons as $h)
+                                <td>{{ $soh($row['soh'][$h], 2) }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @include('partials.soh_ir_note')
         </div>
     </div>
 
@@ -369,6 +403,7 @@ async function refreshAiStatus() {
         }
         if (status.latest) {
             document.getElementById('aiLatestIr').firstChild.textContent = status.latest.ir.toFixed(2) + ' ';
+            document.getElementById('aiLatestSoh').textContent = status.latest.soh === null ? '-' : status.latest.soh.toFixed(1) + '%';
             document.getElementById('aiLatestTime').textContent = status.latest.measured_at;
         }
     } catch (error) {
