@@ -18,33 +18,26 @@
     $fmt = fn ($value, $decimals) => is_null($value) ? '-' : number_format($value, $decimals);
 @endphp
 
+@include('partials.ai_style')
 <style>
-    .ai-card {
-        border: 0;
-        border-radius: 16px;
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
-    }
-    .ai-head {
-        background: linear-gradient(90deg, #f8fbff, #edf6ff);
-        border-bottom: 1px solid #deebf8;
-    }
-    .ai-tab-table thead th,
     .ai-tab-table tbody td {
         white-space: nowrap;
-        font-size: 12px;
+    }
+    .ai-tab-table thead th {
+        vertical-align: middle;
     }
     .pagination { gap: 4px; }
-    .page-item .page-link { border-radius: 6px; padding: 6px 10px; font-size: 13px; color: #0d6efd; }
+    .page-item .page-link { border-radius: 6px; padding: 4px 9px; font-size: 12px; color: #0d6efd; }
     .page-item.active .page-link { background-color: #0d6efd; border-color: #0d6efd; color: #fff; }
     .page-item.disabled .page-link { color: #adb5bd; pointer-events: none; background-color: #f8f9fa; }
 </style>
 
-<div class="page-inner">
-    <div class="card ai-card mb-4">
+<div class="page-inner ai-compact">
+    <div class="card ai-card mb-3">
         <div class="card-body">
             <form method="GET" action="{{ $formUrl }}">
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-2">
+                    <div class="col-md">
                         <label class="form-label fw-bold"><i class="fas fa-map-marker-alt text-primary mr-1"></i> Lokasi</label>
                         <select name="gardu_id" class="form-select">
                             @foreach ($gardu as $g)
@@ -52,7 +45,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md">
                         <label class="form-label fw-bold"><i class="fas fa-battery-half text-primary mr-1"></i> Sel</label>
                         <select name="cell" class="form-select">
                             <option value="">Semua sel</option>
@@ -61,7 +54,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-1">
+                    <div class="col-md">
                         <label class="form-label fw-bold">Horizon</label>
                         <select name="horizon" class="form-select">
                             <option value="">Semua</option>
@@ -70,19 +63,19 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md">
                         <label class="form-label fw-bold"><i class="fas fa-calendar-alt text-primary mr-1"></i> Target dari</label>
                         <input type="date" name="from" id="filterFrom" value="{{ $fromDate }}" max="{{ $maxDate }}" class="form-control" required>
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md">
                         <label class="form-label fw-bold"><i class="fas fa-calendar-check text-primary mr-1"></i> Target sampai</label>
                         <input type="date" name="to" id="filterTo" value="{{ $toDate }}" max="{{ $maxDate }}" class="form-control" required>
                     </div>
-                    <div class="col-md-1">
-                        <button class="btn btn-primary w-100"><i class="fas fa-filter"></i> Filter</button>
+                    <div class="col-md">
+                        <button class="btn btn-primary w-100 px-2 text-nowrap"><i class="fas fa-filter"></i> Filter</button>
                     </div>
-                    <div class="col-md-2">
-                        <button type="submit" name="export" value="1" class="btn btn-success w-100">
+                    <div class="col-md">
+                        <button type="submit" name="export" value="1" class="btn btn-success w-100 px-2 text-nowrap">
                             <i class="fas fa-download"></i> Export CSV
                         </button>
                     </div>
@@ -99,7 +92,7 @@
         <div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-1"></i> {{ $rangeNotice }}</div>
     @endif
 
-    <div class="card ai-card mb-4">
+    <div class="card ai-card mb-3">
         <div class="card-header ai-head">
             <span class="fw-bold"><i class="fas fa-bullseye text-primary mr-1"></i> Ringkasan Akurasi</span>
         </div>
@@ -140,7 +133,7 @@
         </div>
     </div>
 
-    <div class="card ai-card mb-4">
+    <div class="card ai-card mb-3">
         <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
             <span class="fw-bold"><i class="fas fa-table text-primary mr-1"></i> Tabulasi Prediksi vs Aktual</span>
             <small class="text-muted">
@@ -148,9 +141,8 @@
             </small>
         </div>
         <div class="card-body">
-            <div class="mb-2">@include('partials.soh_ir_note')</div>
             <div class="table-responsive">
-                <table class="table table-bordered table-sm text-center align-middle ai-tab-table">
+                <table class="table table-bordered table-sm text-center align-middle mb-2 ai-tab-table">
                     <thead class="table-dark">
                         <tr>
                             <th>No</th>
@@ -205,8 +197,10 @@
                 </table>
             </div>
 
+            @include('partials.soh_ir_note')
+
             @if ($rows->hasPages())
-                <div class="d-flex justify-content-center mt-4">
+                <div class="d-flex justify-content-center mt-2">
                     <ul class="pagination pagination-sm mb-0">
                         <li class="page-item {{ $rows->onFirstPage() ? 'disabled' : '' }}"><a class="page-link" href="{{ $rows->url(1) }}">First</a></li>
                         <li class="page-item {{ $rows->onFirstPage() ? 'disabled' : '' }}"><a class="page-link" href="{{ $rows->previousPageUrl() }}">Prev</a></li>
