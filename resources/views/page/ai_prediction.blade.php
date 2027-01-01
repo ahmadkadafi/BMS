@@ -42,12 +42,39 @@
         color: #6c757d;
     }
     .ai-chart-box {
-        height: 400px;
+        height: 300px;
+    }
+    .ai-chart-note {
+        margin-top: -8px;
+        margin-bottom: 12px;
+    }
+    .ai-compact .card-body {
+        padding: 12px 16px;
+    }
+    .ai-compact .card-header {
+        padding: 8px 16px;
+    }
+    .ai-compact .card.h-100 {
+        margin-bottom: 0;
+    }
+    .ai-compact .table td:first-child {
+        white-space: nowrap;
+    }
+    .ai-compact .alert {
+        padding: 8px 14px;
+        margin-bottom: 12px;
+    }
+    .ai-compact .table > thead > tr > th,
+    .ai-compact .table > tbody > tr > td {
+        height: auto;
+        padding: 5px 8px !important;
+        font-size: 12px;
+        letter-spacing: 0;
     }
 </style>
 
-<div class="page-inner">
-    <div class="card ai-card mb-4">
+<div class="page-inner ai-compact">
+    <div class="card ai-card mb-3">
         <div class="card-body">
             <form method="GET" action="{{ $formUrl }}">
                 <div class="row g-3 align-items-end">
@@ -129,7 +156,7 @@
     @endif
 
     <div class="row">
-        <div class="col-md-3 mb-4">
+        <div class="col-md-3 mb-3">
             <div class="card ai-card h-100">
                 <div class="card-body">
                     <div class="ai-stat-label">IR terkini (rata-rata sel)</div>
@@ -140,7 +167,7 @@
             </div>
         </div>
         @foreach ($horizons as $h)
-            <div class="col-md-3 mb-4">
+            <div class="col-md-3 mb-3">
                 <div class="card ai-card h-100">
                     <div class="card-body">
                         <div class="ai-stat-label">Prediksi H+{{ $h }}{{ $summary[$h] ? ' ('.$summary[$h]['target'].')' : '' }}</div>
@@ -164,7 +191,7 @@
     </div>
 
     @if (! empty($readiness))
-        <div class="card ai-card mb-4">
+        <div class="card ai-card mb-3">
             <div class="card-header ai-head">
                 <span class="fw-bold"><i class="fas fa-hourglass-half text-primary mr-1"></i> Kesiapan Model</span>
             </div>
@@ -189,73 +216,48 @@
         </div>
     @endif
 
+    @php $chartScope = ($selectedGardu?->nama ?? '-').' | '.($selectedCell ? $cells[$selectedCell] : 'Rata-rata semua sel'); @endphp
     @if ($hasForecast)
-        <div class="card ai-card mb-4">
-            <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
-                <span class="fw-bold"><i class="fas fa-heartbeat text-primary mr-1"></i> Forecast SOH (berbasis IR)</span>
-                <small class="text-muted">{{ $selectedGardu?->nama ?? '-' }} | {{ $selectedCell ? $cells[$selectedCell] : 'Rata-rata semua sel' }}</small>
+        <div class="row">
+            <div class="col-lg-6 mb-3">
+                <div class="card ai-card h-100">
+                    <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
+                        <span class="fw-bold"><i class="fas fa-heartbeat text-primary mr-1"></i> Forecast SOH (berbasis IR)</span>
+                        <small class="text-muted">{{ $chartScope }}</small>
+                    </div>
+                    <div class="card-body">
+                        <div class="ai-chart-box"><canvas id="aiSohChart"></canvas></div>
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
-                <div class="ai-chart-box"><canvas id="aiSohChart"></canvas></div>
-                @include('partials.soh_ir_note')
+            <div class="col-lg-6 mb-3">
+                <div class="card ai-card h-100">
+                    <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
+                        <span class="fw-bold"><i class="fas fa-brain text-primary mr-1"></i> Forecast Internal Resistance</span>
+                        <small class="text-muted">{{ $chartScope }}</small>
+                    </div>
+                    <div class="card-body">
+                        <div class="ai-chart-box"><canvas id="aiChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 ai-chart-note">
+                <small class="text-muted">
+                    Garis prediksi digambar pada tanggal target, dari semua anchor {{ \Carbon\Carbon::parse($fromDate)->format('d/m/Y') }} s/d {{ \Carbon\Carbon::parse($toDate)->format('d/m/Y') }}.
+                    @if ($selectedAnchor) Anchor terakhir {{ \Carbon\Carbon::parse($selectedAnchor)->format('d/m/Y') }}. @endif
+                </small>
+            </div>
+        </div>
+    @else
+        <div class="card ai-card mb-3">
+            <div class="card-body text-center text-muted py-4">
+                Belum ada prediksi untuk gardu ini pada rentang tanggal yang dipilih. Jalankan <code>php artisan ai:forecast</code> setelah riwayat harian mencukupi.
             </div>
         </div>
     @endif
 
-    <div class="card ai-card mb-4">
-        <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
-            <span class="fw-bold"><i class="fas fa-brain text-primary mr-1"></i> Forecast Internal Resistance</span>
-            <small class="text-muted">
-                {{ $selectedGardu?->nama ?? '-' }} | {{ $selectedCell ? $cells[$selectedCell] : 'Rata-rata semua sel' }}
-                | anchor {{ \Carbon\Carbon::parse($fromDate)->format('d/m/Y') }} s/d {{ \Carbon\Carbon::parse($toDate)->format('d/m/Y') }}
-                @if ($selectedAnchor) | anchor terakhir {{ \Carbon\Carbon::parse($selectedAnchor)->format('d/m/Y') }} @endif
-            </small>
-        </div>
-        <div class="card-body">
-            @if ($hasForecast)
-                <div class="ai-chart-box"><canvas id="aiChart"></canvas></div>
-                <small class="text-muted">Garis prediksi digambar pada tanggal target, dari semua anchor di dalam rentang.</small>
-            @else
-                <div class="text-center text-muted py-5">
-                    Belum ada prediksi untuk gardu ini pada rentang tanggal yang dipilih. Jalankan <code>php artisan ai:forecast</code> setelah riwayat harian mencukupi.
-                </div>
-            @endif
-        </div>
-    </div>
-
-    <div class="card ai-card mb-4">
-        <div class="card-header ai-head">
-            <span class="fw-bold"><i class="fas fa-heartbeat text-primary mr-1"></i> Estimasi SOH per Sel (berbasis IR)</span>
-        </div>
-        <div class="card-body table-responsive">
-            <table class="table table-sm table-hover text-center mb-2">
-                <thead>
-                    <tr>
-                        <th>Sel</th>
-                        <th>SOH anchor</th>
-                        @foreach ($horizons as $h)
-                            <th>SOH H+{{ $h }}</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($rows as $row)
-                        <tr>
-                            <td>{{ $row['label'] }}</td>
-                            <td>{{ $soh($row['soh_anchor'], 2) }}</td>
-                            @foreach ($horizons as $h)
-                                <td>{{ $soh($row['soh'][$h], 2) }}</td>
-                            @endforeach
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            @include('partials.soh_ir_note')
-        </div>
-    </div>
-
     <div class="row">
-        <div class="col-lg-7 mb-4">
+        <div class="col-lg-7 mb-3">
             <div class="card ai-card h-100">
                 <div class="card-header ai-head">
                     <span class="fw-bold"><i class="fas fa-table text-primary mr-1"></i> Prediksi per Sel</span>
@@ -307,7 +309,39 @@
                 </div>
             </div>
         </div>
-        <div class="col-lg-5 mb-4">
+        <div class="col-lg-5 mb-3">
+            <div class="card ai-card h-100">
+                <div class="card-header ai-head">
+                    <span class="fw-bold"><i class="fas fa-heartbeat text-primary mr-1"></i> Estimasi SOH per Sel (berbasis IR)</span>
+                </div>
+                <div class="card-body table-responsive">
+                    <table class="table table-sm table-hover text-center mb-2">
+                        <thead>
+                            <tr>
+                                <th>Sel</th>
+                                <th>SOH anchor</th>
+                                @foreach ($horizons as $h)
+                                    <th>SOH H+{{ $h }}</th>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($rows as $row)
+                                <tr>
+                                    <td>{{ $row['label'] }}</td>
+                                    <td>{{ $soh($row['soh_anchor'], 2) }}</td>
+                                    @foreach ($horizons as $h)
+                                        <td>{{ $soh($row['soh'][$h], 2) }}</td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @include('partials.soh_ir_note')
+                </div>
+            </div>
+        </div>
+        <div class="col-12 mb-3">
             <div class="card ai-card h-100">
                 <div class="card-header ai-head">
                     <span class="fw-bold"><i class="fas fa-bullseye text-primary mr-1"></i> Akurasi Prediksi vs Realisasi</span>
@@ -359,7 +393,7 @@ if (aiChart.labels.length) {
             backgroundColor: horizonColors[index % horizonColors.length],
             borderWidth: 2,
             borderDash: [6, 4],
-            pointRadius: 3,
+            pointRadius: 2,
             spanGaps: true,
         })),
     ];
@@ -381,6 +415,7 @@ if (aiChart.labels.length) {
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
+                legend: { labels: { boxWidth: 24, boxHeight: 6, font: { size: 11 } } },
                 tooltip: {
                     callbacks: {
                         label: ctx => ctx.parsed.y === null ? null : `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} ${unit}`,
@@ -388,7 +423,7 @@ if (aiChart.labels.length) {
                 },
             },
             scales: {
-                x: { ticks: { maxTicksLimit: 12 } },
+                x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } },
                 y: { ...yRange(series, padding, limit), title: { display: true, text: title }, ticks: { maxTicksLimit: 6, precision: decimals, callback: value => Number(value).toFixed(decimals) } },
             },
         },
