@@ -6,6 +6,7 @@ use App\Models\ChargerMonitoring;
 use App\Models\Gardu;
 use App\Observers\BatteryMonitoringObserver;
 use App\Observers\ChargerMonitoringObserver;
+use App\Services\DataRetentionService;
 use App\Services\IrForecastService;
 use App\Services\LoggerSyncService;
 use App\Services\ReportStatsService;
@@ -261,6 +262,29 @@ Artisan::command('report:rollup {--from= : Tanggal awal YYYY-MM-DD, default 3 ha
     return self::SUCCESS;
 })->purpose('Perbarui ringkasan harian untuk page report.');
 
+Artisan::command('data:purge {--days= : Jumlah hari data yang disimpan, default config retention.monitoring_days} {--dry-run : Hanya tampilkan jumlah data yang akan dihapus}', function () {
+    $days = (int) ($this->option('days') ?? config('retention.monitoring_days'));
+    $minDays = config('retention.min_days');
+
+    if ($days < $minDays) {
+        $this->error("Masa simpan data minimal {$minDays} hari.");
+
+        return self::FAILURE;
+    }
+
+    $service = app(DataRetentionService::class);
+    $cutoff = $service->cutoff($days);
+    $dryRun = (bool) $this->option('dry-run');
+    $result = $dryRun ? $service->countExpired($cutoff) : $service->purge($cutoff);
+
+    $this->info('['.now()->toDateTimeString()."] Data sebelum {$cutoff->toDateString()}:");
+    foreach ($result as $table => $count) {
+        $this->line("{$table}: {$count} baris ".($dryRun ? 'akan dihapus' : 'dihapus'));
+    }
+
+    return self::SUCCESS;
+})->purpose('Hapus data monitoring mentah yang melewati masa simpan.');
+
 Schedule::command('logger:sync --batch=200')
     ->everyMinute()
     ->withoutOverlapping();
@@ -274,3 +298,9 @@ Schedule::command('ai:forecast')
     ->dailyAt(config('ai.schedule_at'))
     ->withoutOverlapping()
     ->appendOutputTo(storage_path('logs/ai-forecast.log'));
+
+// Setelah ringkasan report dan data harian AI selesai dibuat
+Schedule::command('data:purge')
+    ->dailyAt(config('retention.schedule_at'))
+    ->withoutOverlapping()
+    ->appendOutputTo(storage_path('logs/data-purge.log'));
