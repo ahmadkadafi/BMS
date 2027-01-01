@@ -364,7 +364,8 @@ if (aiChart.labels.length) {
         })),
     ];
 
-    const drawChart = (id, series, unit, title) => new Chart(document.getElementById(id), {
+    // decimals: jumlah desimal angka sumbu Y, sekaligus jarak terkecil antar garis skala
+    const drawChart = (id, series, unit, title, decimals) => new Chart(document.getElementById(id), {
         type: 'line',
         data: { labels: aiChart.labels, datasets: buildDatasets(series) },
         options: {
@@ -380,13 +381,13 @@ if (aiChart.labels.length) {
             },
             scales: {
                 x: { ticks: { maxTicksLimit: 12 } },
-                y: { title: { display: true, text: title } },
+                y: { title: { display: true, text: title }, ticks: { precision: decimals, callback: value => Number(value).toFixed(decimals) } },
             },
         },
     });
 
-    drawChart('aiSohChart', aiChart.soh, '%', 'SOH (%)');
-    drawChart('aiChart', aiChart, 'mΩ', 'Internal resistance (mΩ)');
+    drawChart('aiSohChart', aiChart.soh, '%', 'SOH (%)', 0);
+    drawChart('aiChart', aiChart, 'mΩ', 'Internal resistance (mΩ)', 1);
 }
 
 async function refreshAiStatus() {
