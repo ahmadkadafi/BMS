@@ -57,6 +57,7 @@ Route::middleware(['auth.session', 'admin.only'])->group(function () {
     Route::get('/line', [LineController::class, 'index'])->name('line.all');
     Route::get('/table', [TableController::class, 'index'])->name('table.all');
     Route::get('/logger', [LoggerController::class, 'index'])->name('logger.all');
+    Route::patch('/logger/close-recovered', [LoggerController::class, 'closeRecovered'])->name('logger.close-recovered.all');
     Route::get('/report/all', [ReportController::class, 'index'])->name('report.all');
     Route::get('/batterysetting', [BatterySettingController::class, 'index'])->name('batterysetting.all');
     Route::get('/chargersetting', [ChargerSettingController::class, 'index'])->name('chargersetting.all');
@@ -77,6 +78,8 @@ Route::middleware(['auth.session', 'resor.access'])->group(function () {
         ->name('graphic.resor');
     Route::get('/logger/resor/{resor}', [LoggerController::class, 'index'])
         ->name('logger.resor');
+    Route::patch('/logger/resor/{resor}/close-recovered', [LoggerController::class, 'closeRecovered'])
+        ->name('logger.close-recovered.resor');
     Route::patch('/logger/resor/{resor}/submit/{logger}', [LoggerController::class, 'submit'])
         ->name('logger.submit');
     Route::get('/analytic', [AnalyticController::class, 'analytic']);

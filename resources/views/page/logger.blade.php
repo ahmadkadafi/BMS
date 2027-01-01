@@ -38,6 +38,9 @@
     @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
+    @if ($errors->any())
+        <div class="alert alert-danger">{{ $errors->first() }}</div>
+    @endif
 
     <div class="card table-filter-card mb-4">
         <div class="card-body">
@@ -98,7 +101,22 @@
     <div class="card table-data-card mb-4">
         <div class="card-header fw-bold d-flex justify-content-between align-items-center">
             <span><i class="fas fa-bell text-danger mr-1"></i> Logger Warning & Alarm</span>
-            <small class="text-muted">{{ $logs->total() }} data</small>
+            <div class="d-flex align-items-center gap-3">
+                <small class="text-muted">{{ $logs->total() }} data</small>
+                <form method="POST" action="{{ $resor ? route('logger.close-recovered.resor', ['resor' => $resor->id]) : route('logger.close-recovered.all') }}"
+                    onsubmit="return confirm('Tutup {{ $recoveredCount }} alarm yang sudah pulih sesuai filter saat ini?')">
+                    @csrf
+                    @method('PATCH')
+                    @foreach (['gardu_id', 'status', 'alarm_type', 'from', 'to'] as $filter)
+                        @if (request()->filled($filter))
+                            <input type="hidden" name="{{ $filter }}" value="{{ request($filter) }}">
+                        @endif
+                    @endforeach
+                    <button type="submit" class="btn btn-sm btn-success" @disabled($recoveredCount === 0)>
+                        <i class="fas fa-check-double"></i> Tutup Semua yang Pulih ({{ $recoveredCount }})
+                    </button>
+                </form>
+            </div>
         </div>
 
         <div class="card-body">

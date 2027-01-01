@@ -75,7 +75,7 @@ class DashboardQueriesTest extends TestCase
         foreach (['/dashboard', '/dashboard/resor/1'] as $url) {
             $response = $this->get($url)->assertOk()
                 ->assertSeeInOrder(['SOH Eksperimen (IR)', '75.0%', 'SOH Sensor', 'belum tervalidasi', '92.0%']);
-            $this->assertEquals(75, $response->viewData('gardu')->firstWhere('id', 1)->avg_soh_ir);
+            $this->assertEqualsWithDelta(75, $response->viewData('gardu')->firstWhere('id', 1)->avg_soh_ir, 0.05); // thd disimpan 2 desimal di MySQL
         }
         $this->assertNull($this->get('/dashboard')->viewData('gardu')->firstWhere('id', 2)->avg_soh_ir);
     }
@@ -106,6 +106,41 @@ class DashboardQueriesTest extends TestCase
         $logs = $this->get($gardu[1]->logger_url)->assertOk()->viewData('logs');
         $this->assertSame($alarms['total'], $logs->total());
         $this->assertSame(0, $this->get($gardu[2]->logger_url)->assertOk()->viewData('logs')->total());
+    }
+
+    public function test_close_recovered_respects_filters_resor_and_event_time(): void
+    {
+        $this->seedLocations();
+        $log = fn (int $id, int $gardu, string $lifecycle, ?string $cleared, ?string $code = 'battery_temp_max') => DB::table('logger')->insert([
+            'id' => $id, 'occurred_at' => '2026-09-01 00:00:00', 'device_type' => 'battery', 'resor_id' => $gardu, 'gardu_id' => $gardu,
+            'message' => 'Test', 'status' => 'alarm', 'alarm_type' => 'alarm', 'alarm_code' => $code, 'cleared_at' => $cleared,
+            'lifecycle_status' => $lifecycle, 'action' => $lifecycle === 'open' ? 'coming' : 'handled',
+            'confirmed_at' => $lifecycle === 'confirm' ? '2026-09-01 01:00:00' : null,
+        ]);
+        $log(1, 1, 'open', '2026-09-02 00:00:00');
+        $log(2, 1, 'confirm', '2026-09-02 00:00:00');
+        $log(3, 1, 'open', null);                            // masih aktif
+        $log(4, 2, 'open', '2026-09-02 00:00:00');           // resor lain
+        $log(5, 1, 'open', null, null);                      // tanpa siklus pulih
+        $status = fn () => DB::table('logger')->orderBy('id')->pluck('lifecycle_status')->all();
+
+        $this->withSession(['auth_user' => ['role' => 'user', 'username' => 'u', 'allowed_resor_id' => 1]]);
+        $this->assertSame(2, $this->get('/logger/resor/1')->assertOk()->viewData('recoveredCount'));
+        $this->patch('/logger/resor/2/close-recovered')->assertRedirect(route('monitoring.resor', ['resor' => 1]));
+        $this->assertSame('open', $status()[3]);
+
+        $this->patch('/logger/resor/1/close-recovered', ['status' => 'open'])->assertSessionHas('success', '1 alarm yang sudah pulih berhasil ditutup.');
+        $this->assertSame(['closed', 'confirm', 'open', 'open', 'open'], $status());
+        $this->patch('/logger/resor/1/close-recovered');
+        $this->assertSame(['closed', 'closed', 'open', 'open', 'open'], $status());
+        $this->assertSame('2026-09-01 01:00:00', DB::table('logger')->where('id', 2)->value('confirmed_at'));
+
+        $this->withSession(['auth_user' => ['role' => 'admin', 'username' => 'admin']]);
+        $this->patch('/logger/close-recovered', ['status' => 'salah'])->assertSessionHasErrors('status');
+        $this->patch('/logger/close-recovered', ['gardu_id' => 2]);
+        $this->assertSame('closed', $status()[3]);
+        $this->patch(route('logger.submit', ['resor' => 1, 'logger' => 3]), ['action' => 'confirm']);
+        $this->assertSame(['2026-09-01 00:00:00'], DB::table('logger')->distinct()->pluck('occurred_at')->all());
     }
 
     public function test_notification_counts_preserve_status_action_and_resor_filters(): void

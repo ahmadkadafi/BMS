@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Logger extends Model
@@ -84,6 +85,14 @@ class Logger extends Model
         }
 
         return $this->formatDuration((int) abs($this->occurred_at->diffInSeconds($this->confirmed_at)));
+    }
+
+    // Nilai sudah kembali normal tetapi log belum ditutup operator
+    public function scopeRecoveredNotClosed(Builder $query): Builder
+    {
+        return $query->whereNotNull('alarm_code')
+            ->whereNotNull('cleared_at')
+            ->whereIn('lifecycle_status', ['open', 'confirm']);
     }
 
     public function isOngoing(): bool
