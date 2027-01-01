@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Gardu;
 use App\Models\Resor;
+use App\Services\GarduMapService;
 
 class ResorDashboardController extends Controller
 {
+    public function __construct(private GarduMapService $garduMap)
+    {
+    }
+
     public function index(Resor $resor)
     {
-        $gardu = Gardu::query()->withLatestSoh()->where('gardu.resor_id', $resor->id)->get();
+        $gardu = $this->garduMap->get($resor);
 
         return view('page.dashboard_resor', compact('resor', 'gardu'));
     }

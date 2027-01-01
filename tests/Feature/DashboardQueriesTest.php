@@ -80,6 +80,34 @@ class DashboardQueriesTest extends TestCase
         $this->assertNull($this->get('/dashboard')->viewData('gardu')->firstWhere('id', 2)->avg_soh_ir);
     }
 
+    public function test_map_shows_open_alarms_and_links_to_matching_logger_list(): void
+    {
+        $this->seedLocations();
+        $log = fn (int $gardu, string $type, string $lifecycle, int $day) => DB::table('logger')->insert([
+            'occurred_at' => "2026-09-0{$day} 00:00:00", 'device_type' => 'battery', 'resor_id' => $gardu, 'gardu_id' => $gardu,
+            'message' => "Pesan {$type} {$day}", 'status' => $type === 'alarm' ? 'alarm' : 'warning', 'alarm_type' => $type,
+            'lifecycle_status' => $lifecycle, 'action' => $lifecycle === 'open' ? 'coming' : 'handled',
+        ]);
+        $log(1, 'alarm', 'open', 1);
+        $log(1, 'warning', 'open', 2);
+        $log(1, 'warning', 'open', 3);
+        $log(1, 'sensor_fault', 'open', 4);
+        $log(1, 'alarm', 'confirm', 5);
+        $log(1, 'alarm', 'closed', 6);
+
+        $this->withSession(['auth_user' => ['role' => 'admin', 'username' => 'admin']]);
+        $gardu = $this->get('/dashboard')->assertOk()->assertSee('gardu-alarm-badge')->viewData('gardu')->keyBy('id');
+
+        $alarms = $gardu[1]->alarms;
+        $this->assertSame([4, 1, 2, 1], [$alarms['total'], $alarms['alarm'], $alarms['warning'], $alarms['sensor_fault']]);
+        $this->assertSame(['Pesan sensor_fault 4', 'Pesan warning 3', 'Pesan warning 2'], array_column($alarms['latest'], 'message'));
+        $this->assertSame(0, $gardu[2]->alarms['total']);
+
+        $logs = $this->get($gardu[1]->logger_url)->assertOk()->viewData('logs');
+        $this->assertSame($alarms['total'], $logs->total());
+        $this->assertSame(0, $this->get($gardu[2]->logger_url)->assertOk()->viewData('logs')->total());
+    }
+
     public function test_notification_counts_preserve_status_action_and_resor_filters(): void
     {
         $this->seedLocations();

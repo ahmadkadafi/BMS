@@ -55,7 +55,7 @@ class Gardu extends Model
             ->orderByDesc('measured_at')
             ->orderByDesc('id')
             ->limit(1);
-        $columns = ['gardu.id', 'gardu.kode', 'gardu.nama', 'gardu.address', 'gardu.latitude', 'gardu.longitude', 'gardu.n_batt'];
+        $columns = ['gardu.id', 'gardu.kode', 'gardu.nama', 'gardu.address', 'gardu.latitude', 'gardu.longitude', 'gardu.n_batt', 'gardu.resor_id'];
 
         return $query->select($columns)
             ->selectRaw('ROUND(AVG(lm.soh), 2) as avg_soh, ROUND(AVG('.SohFromIr::sql('lm.thd').'), 2) as avg_soh_ir')
