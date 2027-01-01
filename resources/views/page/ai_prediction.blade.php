@@ -189,6 +189,19 @@
         </div>
     @endif
 
+    @if ($hasForecast)
+        <div class="card ai-card mb-4">
+            <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
+                <span class="fw-bold"><i class="fas fa-heartbeat text-primary mr-1"></i> Forecast SOH (berbasis IR)</span>
+                <small class="text-muted">{{ $selectedGardu?->nama ?? '-' }} | {{ $selectedCell ? $cells[$selectedCell] : 'Rata-rata semua sel' }}</small>
+            </div>
+            <div class="card-body">
+                <div class="ai-chart-box"><canvas id="aiSohChart"></canvas></div>
+                @include('partials.soh_ir_note')
+            </div>
+        </div>
+    @endif
+
     <div class="card ai-card mb-4">
         <div class="card-header ai-head d-flex justify-content-between align-items-center flex-wrap">
             <span class="fw-bold"><i class="fas fa-brain text-primary mr-1"></i> Forecast Internal Resistance</span>
@@ -337,9 +350,9 @@ let aiVersion = @json($lastRun?->id);
 
 if (aiChart.labels.length) {
     const horizonColors = ['#dc3545', '#fd7e14', '#0d6efd', '#6f42c1'];
-    const datasets = [
-        { label: 'Aktual', data: aiChart.actual, borderColor: '#212529', backgroundColor: '#212529', borderWidth: 2, pointRadius: 0, spanGaps: true },
-        ...Object.entries(aiChart.forecast).map(([horizon, data], index) => ({
+    const buildDatasets = series => [
+        { label: 'Aktual', data: series.actual, borderColor: '#212529', backgroundColor: '#212529', borderWidth: 2, pointRadius: 0, spanGaps: true },
+        ...Object.entries(series.forecast).map(([horizon, data], index) => ({
             label: 'Prediksi H+' + horizon,
             data,
             borderColor: horizonColors[index % horizonColors.length],
@@ -351,24 +364,12 @@ if (aiChart.labels.length) {
         })),
     ];
 
-    // Skala sumbu Y mengikuti rentang nilai:
-    // 1-5 -> 1..5, 5-10 -> 5..10, 11-20 -> 11..20, 21-30 -> 21..30, dst.
-    const irBand = v => {
-        if (v <= 5) return [v < 1 ? 0 : 1, 5];
-        if (v <= 10) return [5, 10];
-        const upper = Math.ceil(v / 10) * 10;
-        return [upper - 9, upper];
-    };
-    const allValues = datasets
+    const finiteValues = datasets => datasets
         .flatMap(ds => ds.data)
         .filter(v => v !== null && v !== undefined && v !== '')
         .map(Number)
         .filter(Number.isFinite);
-    const [yMin, yMax] = allValues.length
-        ? [irBand(Math.min(...allValues))[0], irBand(Math.max(...allValues))[1]]
-        : [1, 5];
-
-    new Chart(document.getElementById('aiChart'), {
+    const drawChart = (id, datasets, [min, max], unit, title) => new Chart(document.getElementById(id), {
         type: 'line',
         data: { labels: aiChart.labels, datasets },
         options: {
@@ -378,16 +379,39 @@ if (aiChart.labels.length) {
             plugins: {
                 tooltip: {
                     callbacks: {
-                        label: ctx => ctx.parsed.y === null ? null : `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} mΩ`,
+                        label: ctx => ctx.parsed.y === null ? null : `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} ${unit}`,
                     },
                 },
             },
             scales: {
                 x: { ticks: { maxTicksLimit: 12 } },
-                y: { min: yMin, max: yMax, title: { display: true, text: 'Internal resistance (mΩ)' } },
+                y: { min, max, title: { display: true, text: title } },
             },
         },
     });
+
+    // Sumbu Y SOH dibulatkan ke kelipatan 10 terdekat yang memuat semua nilai
+    const sohDatasets = buildDatasets(aiChart.soh);
+    const sohValues = finiteValues(sohDatasets);
+    const sohMin = sohValues.length ? Math.min(90, Math.floor(Math.min(...sohValues) / 10) * 10) : 0;
+    const sohMax = sohValues.length ? Math.max(sohMin + 10, Math.ceil(Math.max(...sohValues) / 10) * 10) : 100;
+    drawChart('aiSohChart', sohDatasets, [sohMin, sohMax], '%', 'SOH (%)');
+
+    // Skala sumbu Y mengikuti rentang nilai:
+    // 1-5 -> 1..5, 5-10 -> 5..10, 11-20 -> 11..20, 21-30 -> 21..30, dst.
+    const irBand = v => {
+        if (v <= 5) return [v < 1 ? 0 : 1, 5];
+        if (v <= 10) return [5, 10];
+        const upper = Math.ceil(v / 10) * 10;
+        return [upper - 9, upper];
+    };
+    const irDatasets = buildDatasets(aiChart);
+    const allValues = finiteValues(irDatasets);
+    const [yMin, yMax] = allValues.length
+        ? [irBand(Math.min(...allValues))[0], irBand(Math.max(...allValues))[1]]
+        : [1, 5];
+
+    drawChart('aiChart', irDatasets, [yMin, yMax], 'mΩ', 'Internal resistance (mΩ)');
 }
 
 async function refreshAiStatus() {

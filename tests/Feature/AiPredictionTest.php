@@ -309,6 +309,26 @@ class AiPredictionTest extends TestCase
             ->assertSee('<td>88.34</td>', false);
     }
 
+    public function test_soh_chart_averages_soh_per_cell_above_ir_chart(): void
+    {
+        $this->seedGardu();
+        // Sel 2 melewati R_eol: SOH-nya 0%, bukan negatif
+        $this->daily(1, '2026-05-02', 3.30);
+        $this->daily(2, '2026-05-02', 33.61);
+        DB::table('ir_forecast')->insert(['gardu_id' => 1] + $this->forecastRow(1, 'ok', ['r_pred' => 2.70]));
+        DB::table('ir_forecast')->insert(['gardu_id' => 1] + $this->forecastRow(2, 'ok', ['r_pred' => 8.875]));
+
+        $this->asAdmin()->get('/ai-prediction?gardu_id=1')
+            ->assertOk()
+            ->assertSeeInOrder(['id="aiSohChart"', 'id="aiChart"'], false)
+            ->assertViewHas('chart', fn ($chart) => in_array(50.0, $chart['soh']['actual'], true)
+                && in_array(75.0, $chart['soh']['forecast'][1], true)
+                && count($chart['soh']['actual']) === count($chart['labels']));
+        $this->asAdmin()->get('/ai-prediction?gardu_id=1&cell=2')
+            ->assertViewHas('chart', fn ($chart) => in_array(0.0, $chart['soh']['actual'], true)
+                && in_array(50.0, $chart['soh']['forecast'][1], true));
+    }
+
     public function test_tabulation_exports_csv(): void
     {
         $this->seedGardu();

@@ -477,13 +477,13 @@ class AiPredictionController extends Controller
     }
 
     /**
-     * IR aktual harian dan prediksi per horizon menurut tanggal target, untuk semua anchor di
+     * IR dan SOH (rata-rata SOH per sel) aktual harian serta prediksi per horizon menurut tanggal target, untuk semua anchor di
      * dalam rentang. Sumbu waktu diperpanjang sampai target terjauh dari anchor terakhir.
      */
     private function chartData(?Gardu $gardu, DateRange $range, ?string $anchor, ?int $cell, array $horizons): array
     {
         if (! $gardu || ! $anchor) {
-            return ['labels' => [], 'actual' => [], 'forecast' => []];
+            return ['labels' => [], 'actual' => [], 'forecast' => [], 'soh' => ['actual' => [], 'forecast' => []]];
         }
 
         $start = $range->from->copy();
@@ -493,36 +493,44 @@ class AiPredictionController extends Controller
             ->where('gardu_id', $gardu->id)
             ->when($cell, fn ($q) => $q->where('battery_id', $cell))
             ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->selectRaw('date, AVG(ir) as ir')
+            ->selectRaw('date, AVG(ir) as ir, AVG('.SohFromIr::sql('ir').') as soh')
             ->groupBy('date')
             ->get()
-            ->mapWithKeys(fn ($row) => [Carbon::parse($row->date)->toDateString() => round((float) $row->ir, 4)]);
+            ->mapWithKeys(fn ($row) => [Carbon::parse($row->date)->toDateString() => $this->chartPoint($row->ir, $row->soh)]);
 
         $predicted = DB::table('ir_forecast')
             ->where('gardu_id', $gardu->id)
             ->when($cell, fn ($q) => $q->where('battery_id', $cell))
             ->whereBetween('anchor_date', [$range->fromDate(), $range->toDate()])
-            ->selectRaw('horizon, target_date, AVG(r_pred) as r_pred')
+            ->selectRaw('horizon, target_date, AVG(r_pred) as r_pred, AVG('.SohFromIr::sql('r_pred').') as soh')
             ->groupBy('horizon', 'target_date')
             ->get()
             ->groupBy('horizon')
             ->map(fn (Collection $items) => $items->mapWithKeys(fn ($row) => [
-                Carbon::parse($row->target_date)->toDateString() => round((float) $row->r_pred, 4),
+                Carbon::parse($row->target_date)->toDateString() => $this->chartPoint($row->r_pred, $row->soh),
             ]));
 
         $labels = [];
         $series = ['actual' => [], 'forecast' => array_fill_keys($horizons, [])];
+        $series['soh'] = $series;
 
         for ($day = $start->copy(); $day->lte($end); $day->addDay()) {
             $date = $day->toDateString();
             $labels[] = $day->format('d/m/y');
-            $series['actual'][] = $actual[$date] ?? null;
+            $series['actual'][] = $actual[$date]['ir'] ?? null;
+            $series['soh']['actual'][] = $actual[$date]['soh'] ?? null;
             foreach ($horizons as $h) {
-                $series['forecast'][$h][] = $predicted[$h][$date] ?? null;
+                $series['forecast'][$h][] = $predicted[$h][$date]['ir'] ?? null;
+                $series['soh']['forecast'][$h][] = $predicted[$h][$date]['soh'] ?? null;
             }
         }
 
         return ['labels' => $labels] + $series;
+    }
+
+    private function chartPoint($ir, $soh): array
+    {
+        return ['ir' => round((float) $ir, 4), 'soh' => is_null($soh) ? null : round((float) $soh, 2)];
     }
 
     private function accuracy(Gardu $gardu, array $horizons): array

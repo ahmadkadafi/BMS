@@ -25,6 +25,24 @@ class SohFromIr
     }
 
     /**
+     * Ekspresi SQL yang setara dengan percent(), untuk agregasi di database.
+     */
+    public static function sql(string $column): string
+    {
+        $eol = (float) config('ai.soh.r_eol');
+        $bol = (float) config('ai.soh.r_bol');
+
+        if ($eol <= $bol) {
+            return 'NULL';
+        }
+
+        return sprintf(
+            'CASE WHEN %1$s <= %3$F THEN 100.0 WHEN %1$s >= %2$F THEN 0.0 ELSE (%2$F - %1$s) * 100.0 / %4$F END',
+            $column, $eol, $bol, $eol - $bol
+        );
+    }
+
+    /**
      * Rata-rata SOH per sel, bukan SOH dari IR rata-rata, agar sel yang rusak tidak tersamarkan.
      */
     public static function average(Collection $irs): ?float
