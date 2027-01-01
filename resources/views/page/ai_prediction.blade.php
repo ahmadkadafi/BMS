@@ -364,8 +364,16 @@ if (aiChart.labels.length) {
         })),
     ];
 
-    // decimals: jumlah desimal angka sumbu Y, sekaligus jarak terkecil antar garis skala
-    const drawChart = (id, series, unit, title, decimals) => new Chart(document.getElementById(id), {
+    // Sumbu Y diberi jarak `padding` dari nilai terendah dan tertinggi agar perubahan kecil tidak
+    // tampak berlebihan. decimals: jumlah desimal angka skala.
+    const yRange = (series, padding, limit) => {
+        const values = [series.actual, ...Object.values(series.forecast)].flat().filter(v => v !== null).map(Number);
+        return values.length ? {
+            suggestedMin: Math.max(0, Math.min(...values) - padding),
+            suggestedMax: Math.min(limit, Math.max(...values) + padding),
+        } : {};
+    };
+    const drawChart = (id, series, { unit, title, decimals, padding, limit = Infinity }) => new Chart(document.getElementById(id), {
         type: 'line',
         data: { labels: aiChart.labels, datasets: buildDatasets(series) },
         options: {
@@ -381,13 +389,13 @@ if (aiChart.labels.length) {
             },
             scales: {
                 x: { ticks: { maxTicksLimit: 12 } },
-                y: { title: { display: true, text: title }, ticks: { precision: decimals, callback: value => Number(value).toFixed(decimals) } },
+                y: { ...yRange(series, padding, limit), title: { display: true, text: title }, ticks: { maxTicksLimit: 6, precision: decimals, callback: value => Number(value).toFixed(decimals) } },
             },
         },
     });
 
-    drawChart('aiSohChart', aiChart.soh, '%', 'SOH (%)', 0);
-    drawChart('aiChart', aiChart, 'mΩ', 'Internal resistance (mΩ)', 1);
+    drawChart('aiSohChart', aiChart.soh, { unit: '%', title: 'SOH (%)', decimals: 0, padding: 5, limit: 100 });
+    drawChart('aiChart', aiChart, { unit: 'mΩ', title: 'Internal resistance (mΩ)', decimals: 1, padding: 1 });
 }
 
 async function refreshAiStatus() {
